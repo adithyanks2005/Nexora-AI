@@ -12,7 +12,7 @@ Chat sessions, chat messages, reminders and health records are private medical d
 
 This requirement is broken when a change:
 
-- adds or edits a function in `backend/database.py` that selects, updates or deletes rows in `chat_sessions`, `reminders` or `health_records` without filtering on both `user_id` and `workplace_id`;
+- adds or edits a function in `backend/database.py` that selects, updates or deletes rows in `chat_sessions`, `reminders` or `health_records` without filtering on both `user_id` and `workplace_id`. The one exception is `get_chat_session_by_id`, which must stay unscoped (selecting by session id alone in both backends) as long as its result is used only to detect a session id collision, as described below;
 - scopes the Supabase branch (`.eq("user_id", ...)`, `.eq("workplace_id", ...)`) but not the SQLite branch (`WHERE ... AND user_id = ? AND workplace_id = ?`), or the reverse. Both backends must apply the same filters;
 - reads or writes `chat_messages` for a `session_id` without first confirming the session belongs to the caller, for example with `get_chat_session(sid, current_user["id"], current_user["workplace_id"])`;
 - reuses a client-supplied `session_id` that belongs to another user instead of issuing a new one. `get_chat_session_by_id` is unscoped and exists only to detect this collision; its result must never be returned to the client or used to read or write messages;
