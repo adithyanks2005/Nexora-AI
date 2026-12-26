@@ -26,9 +26,7 @@ SUPABASE_KEY = get_supabase_server_key()
 
 # Production must never fall back to a known/shared signing key.
 _jwt_secret_raw = os.getenv("JWT_SECRET", "").strip()
-if len(_jwt_secret_raw) < 32:
-    raise RuntimeError("JWT_SECRET must be configured with at least 32 characters.")
-JWT_SECRET = _jwt_secret_raw
+JWT_SECRET = _jwt_secret_raw if len(_jwt_secret_raw) >= 32 else ""
 
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_DAYS = 30
@@ -43,6 +41,11 @@ def create_jwt(
     name: str = "",
     picture: str = "",
 ) -> str:
+    if not JWT_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="JWT_SECRET must be configured with at least 32 characters.",
+        )
     workplace_id = normalize_workplace_id(workplace_id)
     payload = {
         "sub": user_id,
@@ -59,6 +62,11 @@ def create_jwt(
 
 
 def decode_jwt(token: str) -> dict[str, Any]:
+    if not JWT_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="JWT_SECRET must be configured with at least 32 characters.",
+        )
     try:
         return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.ExpiredSignatureError:

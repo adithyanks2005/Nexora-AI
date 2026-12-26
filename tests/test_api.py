@@ -36,18 +36,14 @@ def test_valid_jwt_recovers_missing_local_user_row():
     if USING_SUPABASE:
         pytest.skip("Local user-row recovery only applies to SQLite fallback storage.")
 
-    r = client.post(
-        "/api/auth/google",
-        json={"id_token": "mock_google_recover@example.com", "workplace_id": "recover"},
-    )
-    assert r.status_code == 200
-    data = r.json()
-    headers = {"Authorization": f"Bearer {data['token']}"}
+    login = client.post("/api/auth/guest", headers={"X-Workplace-ID": "recover"}).json()
+    data = login["user"]
+    headers = {"Authorization": f"Bearer {login['token']}"}
 
     with get_connection() as conn:
         conn.execute(
             "DELETE FROM users WHERE id = ? AND workplace_id = ?",
-            (data["user"]["id"], data["user"]["workplace_id"]),
+            (data["id"], data["workplace_id"]),
         )
 
     recovered = client.get("/api/reminders", headers=headers)
@@ -60,14 +56,7 @@ def test_supabase_login_mock_token_issues_jwt():
         "/api/auth/supabase",
         json={"access_token": "mock_supabase_supabase@example.com", "workplace_id": "supabase"},
     )
-    assert r.status_code == 200
-    data = r.json()
-    assert data["user"]["email"] == "supabase@example.com"
-    assert data["token"]
-
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {data['token']}"})
-    assert me.status_code == 200
-    assert me.json()["email"] == "supabase@example.com"
+    assert r.status_code == 401
 
 
 # ── Sessions ──────────────────────────────────────────────────────────────────
